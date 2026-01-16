@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="description" content="AI恋爱助手 - 上传朋友圈截图，AI帮你分析TA的性格，提供追爱策略">
+    <title>朋友圈五宫格 | AI恋爱助手</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-purple: #6366F1;
+            --secondary-purple: #8B5CF6;
+            --deep-purple: #4F46E5;
+            --card-bg: #F8FAFC;
+            --border-color: #E5E7EB;
+            --text-primary: #1F2937;
+            --text-secondary: #6B7280;
+            --text-white: #FFFFFF;
+            --danger-red: #EF4444;
+            --shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(180deg, var(--primary-purple) 0%, var(--secondary-purple) 50%, var(--primary-purple) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* Back Navigation */
+        .back-nav {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 1rem 0;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .back-nav a {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--text-white);
+            text-decoration: none;
+            font-size: 1rem;
+            padding: 0.5rem 1.5rem;
+            border-radius: 25px;
+            transition: all 0.3s ease;
+            margin-left: 1rem;
+        }
+
+        .back-nav a:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* Container */
+        .container {
+            max-width: 480px;
+            margin: 0 auto;
+            padding: 2rem 1rem;
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            margin-bottom: 2rem;
+            animation: fadeInDown 0.6s ease;
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--text-white);
+            margin-bottom: 0.5rem;
+        }
+
+        .header p {
+            font-size: 0.875rem;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        /* Card */
+        .card {
+            background: var(--card-bg);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            box-shadow: var(--shadow-lg);
+            margin-bottom: 1rem;
+            animation: fadeInUp 0.6s ease;
+        }
+
+        /* Upload Section */
+        .upload-section {
+            text-align: center;
+            padding: 2rem 1rem;
+            border: 2px dashed var(--border-color);
+            border-radius: 0.75rem;
+            background: var(--card-bg);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .upload-section:hover,
+        .upload-section.dragover {
+            border-color: var(--primary-purple);
+            background: rgba(99, 102, 241, 0.05);
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+        }
+
+        .upload-section h3 {
+            font-size: 1.125rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 0.5rem;
+        }
+
+        .upload-section p {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+        }
+
+        .upload-btn {
+            background: var(--primary-purple);
+            color: var(--text-white);
+            border: none;
+            padding: 0.75rem 2rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .upload-btn:hover {
+            background: var(--deep-purple);
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        /* Image Grid */
+        .image-grid-section {
+            margin-top: 1.5rem;
+        }
+
+        .image-grid-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .image-grid-header h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .image-count {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        .image-count.warning {
+            color: var(--danger-red);
+        }
+
+        .image-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.75rem;
+        }
+
+        .image-item {
+            position: relative;
+            aspect-ratio: 1;
+            border-radius: 0.5rem;
+            overflow: hidden;
+            background: var(--border-color);
+            animation: scaleIn 0.3s ease;
+        }
+
+        .image-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .image-item .delete-btn {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 24px;
+            height: 24px;
+            background: var(--danger-red);
+            color: var(--text-white);
+            border: none;
+            border-radius: 50%;
+            font-size: 0.75rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+
+        .image-item .delete-btn:hover {
+            transform: scale(1.1);
+        }
+
+        /* Progress Bar */
+        .progress-container {
+            margin-top: 1rem;
+            display: none;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: var(--border-color);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--primary-purple);
+            transition: width 0.3s ease;
+        }
+
+        .progress-text {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-top: 0.5rem;
+            text-align: center;
+        }
+
+        /* Action Buttons */
+        .action-buttons {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 0.875rem;
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-secondary {
+            background: var(--text-white);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--text-secondary);
+            color: var(--text-primary);
+        }
+
+        .btn-primary {
+            background: var(--primary-purple);
+            color: var(--text-white);
+        }
+
+        .btn-primary:hover {
+            background: var(--deep-purple);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* API Key Input */
+        .apikey-section {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: rgba(99, 102, 241, 0.05);
+            border-radius: 0.5rem;
+        }
+
+        .apikey-section label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-primary);
+            margin-bottom: 0.5rem;
+        }
+
+        .apikey-section input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            outline: none;
+            transition: border-color 0.3s ease;
+        }
+
+        .apikey-section input:focus {
+            border-color: var(--primary-purple);
+        }
+
+        .apikey-hint {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-top: 0.5rem;
+        }
+
+        /* Result Page */
+        .result-page {
+            display: none;
+        }
+
+        .result-header {
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .result-header h2 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--text-white);
+            margin-bottom: 0.5rem;
+        }
+
+        .result-header p {
+            font-size: 0.875rem;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .result-card {
+            background: var(--card-bg);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            box-shadow: var(--shadow-lg);
+            animation: fadeInUp 0.6s ease;
+        }
+
+        .result-section {
+            margin-bottom: 1.5rem;
+            padding-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .result-section:last-child {
+            margin-bottom: 0;
+            padding-bottom: 0;
+            border-bottom: none;
+        }
+
+        .result-section h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .tags-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .tag {
+            padding: 0.375rem 0.875rem;
+            background: linear-gradient(135deg, var(--primary-purple), var(--secondary-purple));
+            color: var(--text-white);
+            border-radius: 1.25rem;
+            font-size: 0.8125rem;
+            font-weight: 500;
+        }
+
+        .result-list {
+            list-style: none;
+        }
+
+        .result-list li {
+            padding: 0.5rem 0;
+            font-size: 0.875rem;
+            color: var(--text-primary);
+            line-height: 1.6;
+            position: relative;
+            padding-left: 1.25rem;
+        }
+
+        .result-list li::before {
+            content: '●';
+            position: absolute;
+            left: 0;
+            color: var(--primary-purple);
+            font-size: 0.5rem;
+            top: 0.75rem;
+        }
+
+        /* Loading State */
+        .loading-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .loading-content {
+            text-align: center;
+            color: var(--text-white);
+        }
+
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top-color: var(--text-white);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+
+        .loading-text {
+            font-size: 0.875rem;
+        }
+
+        /* Animations */
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes scaleIn {
+            from {
+                opacity: 0;
+                transform: scale(0.8);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Responsive */
+        @media (max-width: 480px) {
+            .container {
+                padding: 1rem;
+            }
+
+            .header h1 {
+                font-size: 1.25rem;
+            }
+
+            .card {
+                padding: 1rem;
+            }
+
+            .image-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 0.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="back-nav">
+        <a href="index.html">← 返回工具集合</a>
+    </div>
+
+    <div class="container">
+        <!-- Upload Page -->
+        <div id="uploadPage">
+            <header class="header">
+                <h1>朋友圈五宫格</h1>
+                <p>AI恋爱助手，让你更懂TA</p>
+            </header>
+
+            <div class="card">
+                <div class="upload-section" id="uploadArea">
+                    <div class="upload-icon">☁️</div>
+                    <h3>上传朋友圈截图</h3>
+                    <p>拖拽图片到这里，或点击选择图片</p>
+                    <button class="upload-btn">选择图片</button>
+                    <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" multiple>
+                </div>
+
+                <div class="progress-container" id="progressContainer">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+                    <p class="progress-text" id="progressText">处理中...</p>
+                </div>
+
+                <div class="image-grid-section" id="imageGridSection" style="display: none;">
+                    <div class="image-grid-header">
+                        <h3>已选择图片</h3>
+                        <span class="image-count" id="imageCount">0张</span>
+                    </div>
+                    <div class="image-grid" id="imageGrid"></div>
+                </div>
+
+                <div class="apikey-section">
+                    <label for="apiKey">智谱AI API Key</label>
+                    <input type="password" id="apiKey" placeholder="请输入您的智谱AI API Key">
+                    <p class="apikey-hint">💡 获取API Key: <a href="https://open.bigmodel.cn/" target="_blank" style="color: var(--primary-purple);">智谱AI开放平台</a></p>
+                </div>
+
+                <div class="action-buttons">
+                    <button class="btn btn-secondary" id="continueBtn">继续添加</button>
+                    <button class="btn btn-primary" id="analyzeBtn" disabled>开始分析</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Result Page -->
+        <div id="resultPage" class="result-page">
+            <header class="result-header">
+                <h2>朋友圈五宫格</h2>
+                <p>AI想更懂你，也想让你更懂TA</p>
+            </header>
+
+            <div class="result-card" id="resultCard">
+                <!-- Results will be dynamically inserted here -->
+            </div>
+
+            <div class="action-buttons">
+                <button class="btn btn-secondary" id="reanalyzeBtn">重新分析</button>
+                <button class="btn btn-primary" id="shareBtn">分享结果</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-content">
+            <div class="loading-spinner"></div>
+            <p class="loading-text">AI正在分析中，请稍候...</p>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let uploadedImages = [];
+        const MIN_IMAGES = 5;
+
+        // DOM elements
+        const uploadPage = document.getElementById('uploadPage');
+        const resultPage = document.getElementById('resultPage');
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const imageGrid = document.getElementById('imageGrid');
+        const imageGridSection = document.getElementById('imageGridSection');
+        const imageCount = document.getElementById('imageCount');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const continueBtn = document.getElementById('continueBtn');
+        const reanalyzeBtn = document.getElementById('reanalyzeBtn');
+        const shareBtn = document.getElementById('shareBtn');
+        const apiKeyInput = document.getElementById('apiKey');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const resultCard = document.getElementById('resultCard');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+
+        // Upload area click
+        uploadArea.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        // File input change
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            handleFiles(e.dataTransfer.files);
+        });
+
+        // Handle files
+        function handleFiles(files) {
+            const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
+            const newImages = [];
+
+            Array.from(files).forEach((file) => {
+                if (validTypes.includes(file.type)) {
+                    newImages.push(file);
+                }
+            });
+
+            if (newImages.length > 0) {
+                processImages(newImages);
+            }
+        }
+
+        // Process images
+        async function processImages(files) {
+            progressContainer.style.display = 'block';
+            let processed = 0;
+
+            for (const file of files) {
+                try {
+                    const base64 = await fileToBase64(file);
+                    uploadedImages.push({
+                        file: file,
+                        base64: base64
+                    });
+                    processed++;
+                    const progress = (processed / files.length) * 100;
+                    progressFill.style.width = progress + '%';
+                    progressText.textContent = `处理中 ${processed}/${files.length}`;
+                } catch (error) {
+                    console.error('Error processing image:', error);
+                }
+            }
+
+            setTimeout(() => {
+                progressContainer.style.display = 'none';
+                progressFill.style.width = '0%';
+            }, 500);
+
+            updateImageGrid();
+        }
+
+        // Convert file to base64
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // Update image grid
+        function updateImageGrid() {
+            imageGrid.innerHTML = '';
+            uploadedImages.forEach((image, index) => {
+                const imageItem = document.createElement('div');
+                imageItem.className = 'image-item';
+                imageItem.innerHTML = `
+                    <img src="${image.base64}" alt="上传的图片">
+                    <button class="delete-btn" onclick="deleteImage(${index})">×</button>
+                `;
+                imageGrid.appendChild(imageItem);
+            });
+
+            const count = uploadedImages.length;
+            imageCount.textContent = `${count}张`;
+
+            if (count > 0) {
+                imageGridSection.style.display = 'block';
+            } else {
+                imageGridSection.style.display = 'none';
+            }
+
+            if (count >= MIN_IMAGES) {
+                imageCount.classList.remove('warning');
+                analyzeBtn.disabled = false;
+            } else {
+                imageCount.classList.add('warning');
+                analyzeBtn.disabled = true;
+            }
+        }
+
+        // Delete image
+        function deleteImage(index) {
+            uploadedImages.splice(index, 1);
+            updateImageGrid();
+        }
+
+        // Continue button
+        continueBtn.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        // Analyze button
+        analyzeBtn.addEventListener('click', async () => {
+            const apiKey = apiKeyInput.value.trim();
+
+            if (!apiKey) {
+                alert('请先输入智谱AI API Key');
+                return;
+            }
+
+            if (uploadedImages.length < MIN_IMAGES) {
+                alert(`请至少上传${MIN_IMAGES}张图片`);
+                return;
+            }
+
+            await analyzeWithAI(apiKey);
+        });
+
+        // Analyze with AI
+        async function analyzeWithAI(apiKey) {
+            loadingOverlay.style.display = 'flex';
+
+            try {
+                // Prepare images (limit to 5 images for API efficiency)
+                const imagesToSend = uploadedImages.slice(0, 5).map(img => img.base64);
+
+                // Construct prompt
+                const prompt = `你是一位专业的情感分析顾问。用户上传了TA的朋友圈截图，请你仔细分析这些图片中的内容（包括文字、图片、表情等），然后提供以下建议：
+
+1. 性格特征分析：分析TA的性格特点（3-5个关键词）
+2. 聊天话题建议：推荐适合的聊天话题（3-5个）
+3. 约会建议推荐：推荐合适的约会地点和活动（3-5个）
+4. 追爱策略指导：提供具体的追爱策略和行动建议（3-5条）
+
+请以JSON格式返回结果，格式如下：
+{
+  "personality": ["性格1", "性格2", "性格3"],
+  "topics": ["话题1", "话题2", "话题3"],
+  "dates": ["约会建议1", "约会建议2", "约会建议3"],
+  "strategies": ["策略1", "策略2", "策略3"]
+}
+
+注意：请基于朋友圈的实际内容进行分析，给出具体且实用的建议。`;
+
+                // Call Zhipu API
+                const response = await callZhipuAPI(apiKey, prompt, imagesToSend);
+
+                if (response) {
+                    displayResults(response);
+                    uploadPage.style.display = 'none';
+                    resultPage.style.display = 'block';
+                }
+            } catch (error) {
+                console.error('Analysis error:', error);
+                alert('分析失败：' + error.message);
+            } finally {
+                loadingOverlay.style.display = 'none';
+            }
+        }
+
+        // Call Zhipu API
+        async function callZhipuAPI(apiKey, prompt, images) {
+            const url = 'https://open.bigmodel.cn/api/paas/v4/chat/completions';
+
+            const messages = [
+                {
+                    role: 'user',
+                    content: [
+                        { type: 'text', text: prompt },
+                        ...images.map(img => ({
+                            type: 'image_url',
+                            image_url: { url: img }
+                        }))
+                    ]
+                }
+            ];
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiKey}`
+                    },
+                    body: JSON.stringify({
+                        model: 'glm-4v',
+                        messages: messages,
+                        temperature: 0.7,
+                        max_tokens: 2000
+                    })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error?.message || 'API调用失败');
+                }
+
+                const data = await response.json();
+                const content = data.choices[0].message.content;
+
+                // Extract JSON from response
+                const jsonMatch = content.match(/\{[\s\S]*\}/);
+                if (jsonMatch) {
+                    return JSON.parse(jsonMatch[0]);
+                } else {
+                    throw new Error('无法解析AI返回的结果');
+                }
+            } catch (error) {
+                throw error;
+            }
+        }
+
+        // Display results
+        function displayResults(data) {
+            resultCard.innerHTML = `
+                <div class="result-section">
+                    <h3>📊 性格特征分析</h3>
+                    <div class="tags-container">
+                        ${data.personality.map(p => `<span class="tag">${p}</span>`).join('')}
+                    </div>
+                </div>
+
+                <div class="result-section">
+                    <h3>💬 聊天话题建议</h3>
+                    <ul class="result-list">
+                        ${data.topics.map(t => `<li>${t}</li>`).join('')}
+                    </ul>
+                </div>
+
+                <div class="result-section">
+                    <h3>❤️ 约会建议推荐</h3>
+                    <ul class="result-list">
+                        ${data.dates.map(d => `<li>${d}</li>`).join('')}
+                    </ul>
+                </div>
+
+                <div class="result-section">
+                    <h3>🎯 追爱策略指导</h3>
+                    <ul class="result-list">
+                        ${data.strategies.map(s => `<li>${s}</li>`).join('')}
+                    </ul>
+                </div>
+            `;
+        }
+
+        // Reanalyze button
+        reanalyzeBtn.addEventListener('click', () => {
+            resultPage.style.display = 'none';
+            uploadPage.style.display = 'block';
+        });
+
+        // Share button
+        shareBtn.addEventListener('click', async () => {
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title: '朋友圈五宫格分析结果',
+                        text: 'AI恋爱助手帮我分析了TA的朋友圈，快来看看吧！',
+                        url: window.location.href
+                    });
+                } catch (error) {
+                    console.log('Share failed:', error);
+                }
+            } else {
+                // Fallback: copy to clipboard
+                const text = resultCard.innerText;
+                try {
+                    await navigator.clipboard.writeText(text);
+                    alert('分析结果已复制到剪贴板！');
+                } catch (error) {
+                    alert('分享功能暂不支持，请手动截图分享');
+                }
+            }
+        });
+
+        // Load saved API key from localStorage
+        const savedApiKey = localStorage.getItem('zhipu_api_key');
+        if (savedApiKey) {
+            apiKeyInput.value = savedApiKey;
+        }
+
+        // Save API key when changed
+        apiKeyInput.addEventListener('change', () => {
+            localStorage.setItem('zhipu_api_key', apiKeyInput.value);
+        });
+    </script>
+</body>
+</html>
